@@ -73,7 +73,7 @@ The main application uses the per-user data directory (normally %APPDATA%/filere
 ## Release and data safety
 
 - Exit via the tray before covering an existing installation. The installer retains per-user app data; verify this behavior on a test profile before distribution. Do not blindly downgrade a database after migration.
-- The generic updater reads the GitHub desktop-preview channel. Build and verify one coherent set of installer, block map and latest.yml; do not publish latest.yml before the referenced assets are uploaded. Preserve prior assets. Release publication is a maintainer action, never an implicit side effect of CI.
+- The generic updater reads the GitHub desktop-preview channel, explicitly configured as latest even for beta builds. Build and verify one coherent set of installer, block map and latest.yml; do not publish latest.yml before the referenced assets are uploaded. Preserve prior assets. Release publication is a maintainer action, never an implicit side effect of CI.
 - The NTFS helper can see metadata beyond ordinary directory listings after UAC. Full-disk name indexing is not permission bypass for opening or reading file contents. Document content indexing is opt-in and scoped to authorized directories.
 - No kernel driver, deleted-sector recovery, cloud file uploads or guaranteed source recovery. Cross-volume moves/copies, missing MOTW, log gaps, unknown Chrome history and identity mismatch can limit recall. Legacy aria2 records persist but active RPC integration was removed.
 - The Windows candidate remains unsigned. Use only the trusted repository build and validate its hash.

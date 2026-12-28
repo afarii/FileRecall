@@ -78,7 +78,7 @@ flowchart LR
 | NTFS 合成性能基准 | 通过 |
 | Windows 真实设备安装、UAC、操作闭环 | 本基线未核验，见下一节 |
 
-[PR #20 Windows CI run 45953046504](https://github.com/afarii/FileRecall/actions/runs/45953046504) 同样成功。当前收尾提交需重新运行 CI；上述记录是历史基线证据，不提前宣称新提交通过。
+[PR #20 Windows CI run 45953046504](https://github.com/afarii/FileRecall/actions/runs/45953046504) 同样成功。当前收尾提交需重新运行 CI；上述记录是历史基线证据，不提前宣称新提交通过。收尾首轮 CI [52296452210](https://github.com/afarii/FileRecall/actions/runs/52296452210) 已通过功能回归、性能基准、打包及打包 host 测试，但 beta 版本默认更新频道导致 latest.yml 缺失；因此显式固定 generic 更新频道为 latest（既有 desktop-preview 约定），并增加安装包 SHA-512 与元数据一致性校验。修复后需重跑 CI。
 
 合成基准：node desktop/bench/ntfs-catalog.mjs；500,000 条合成记录，不含真实个人文件名。Windows CI 日志：
 

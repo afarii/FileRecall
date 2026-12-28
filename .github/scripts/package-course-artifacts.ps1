@@ -18,6 +18,9 @@ foreach ($name in $desktopFiles) {
 $metadata = Get-Content -LiteralPath (Join-Path $out 'latest.yml') -Raw
 if ($metadata -notmatch ('(?m)^version:\s*' + [regex]::Escape($version) + '\s*$') -or
     -not $metadata.Contains($exe)) { throw 'latest.yml does not match the installer version.' }
+$installerHash = (Get-FileHash -Algorithm SHA512 -LiteralPath (Join-Path $out $exe)).Hash
+$sha512 = [Convert]::ToBase64String([Convert]::FromHexString($installerHash))
+if (-not $metadata.Contains($sha512)) { throw 'latest.yml SHA-512 does not match the installer.' }
 $extensionFiles = @(
     'manifest.json', 'background.js', 'content.js', 'context-matcher.mjs',
     'download-record-store.mjs', 'history.html', 'history.css', 'ui-theme.css',
