@@ -1,27 +1,13 @@
 name: Desktop MVP
 on:
   pull_request:
-    paths:
-      - "desktop/**"
-      - "desktop-sync*.mjs"
-      - "history.html"
-      - "history.css"
-      - "ui-theme.css"
-      - "filerecall.svg"
-      - "manifest.json"
-      - ".github/workflows/desktop.yml"
   push:
     branches:
-      - "feat/desktop-v0.4-mvp"
-    paths:
-      - "desktop/**"
-      - "desktop-sync*.mjs"
-      - "history.html"
-      - "history.css"
-      - "ui-theme.css"
-      - "filerecall.svg"
-      - "manifest.json"
-      - ".github/workflows/desktop.yml"
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-and-test:
@@ -52,6 +38,9 @@ jobs:
         run: |
           $env:FILERECALL_PACKAGED_HOST = (Resolve-Path release/win-unpacked/resources/native/filerecall-host.exe).Path
           node --test electron/download-sources.test.cjs
+      - name: Package matching Chrome extension and checksums
+        shell: pwsh
+        run: ./.github/scripts/package-course-artifacts.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: FileRecall-Windows-x64
@@ -59,4 +48,12 @@ jobs:
             desktop/release/FileRecall-Setup-*-x64.exe
             desktop/release/FileRecall-Setup-*-x64.exe.blockmap
             desktop/release/latest.yml
+            desktop/release/SHA256SUMS.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FileRecall-Chrome-extension
+          path: |
+            desktop/release/FileRecall-Chrome-*.zip
+            desktop/release/Chrome-SHA256SUMS.txt
           if-no-files-found: error
