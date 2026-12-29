@@ -38,6 +38,10 @@ jobs:
         run: |
           $env:FILERECALL_PACKAGED_HOST = (Resolve-Path release/win-unpacked/resources/native/filerecall-host.exe).Path
           node --test electron/download-sources.test.cjs
+      - name: Smoke test Windows installation and in-place upgrade
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./.github/scripts/smoke-windows-upgrade.ps1
       - name: Package matching Chrome extension and checksums
         shell: pwsh
         run: ./.github/scripts/package-course-artifacts.ps1

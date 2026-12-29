@@ -54,3 +54,19 @@ test("favorites on NTFS and existing local metadata are preserved without duplic
   assert.equal(results.filter((row) => row.file.path === file).length, 1);
   assert.ok(results.some((row) => row.type === "ntfs" && row.file.favorite));
 });
+
+test("cached or incomplete NTFS coverage cannot discard monitored local files", () => {
+  const current = local("C:\\Documents\\new_report.pdf");
+  const removed = local("C:\\Documents\\old_report.pdf", 0, "missing");
+  for (const drives of [[{ drive: "C", cached: true, authoritative: false }],
+    [{ drive: "C", cached: false, authoritative: false }]]) {
+    const rows = mergeFileSearch({query: "report", drives, localFiles: [current, removed],
+      ntfsFiles: [ntfs(1, current.path), ntfs(2, removed.path), ntfs(3, "C:\\Other\\report.pdf")]});
+    assert.equal(rows.filter(row => row.file.path === current.path).length, 1);
+    assert.equal(rows.find(row => row.file.path === current.path).type, "local");
+    assert.equal(rows.find(row => row.file.path === removed.path).file.status, "missing");
+    assert.ok(rows.some(row => row.type === "ntfs" && row.file.id === "3"));
+    const onlyLocal = mergeFileSearch({query: "new_report", drives, localFiles: [current]});
+    assert.equal(onlyLocal[0].file.path, current.path);
+  }
+});

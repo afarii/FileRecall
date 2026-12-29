@@ -137,6 +137,7 @@ test("cached NTFS names remain searchable before UAC reconnect, while live file 
   });
   t.after(async () => { await offline.close(); await rm(home, { recursive: true, force: true }); });
   assert.equal(offline.status().connected, false);
+  assert.equal(offline.searchableDrives()[0].authoritative, false);
   const [result] = offline.search("report");
   assert.equal(result.cached, true);
   assert.equal(result.path, "D:\\Synthetic\\sample-report.txt");
