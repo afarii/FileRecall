@@ -332,7 +332,9 @@ class NtfsSearch {
       // The on-disk snapshot remains usable while UAC and journal verification
       // happen. Only file actions require a validated live reader.
       const cached = !live && Boolean(cursor || build_position !== null);
-      return live || cached ? [{ drive, cached }] : [];
+      // A live but incomplete snapshot (building/catching-up) also cannot
+      // replace the independently monitored authorized-directory index.
+      return live || cached ? [{ drive, cached, authoritative: live && phase === "ready" }] : [];
     });
   }
 

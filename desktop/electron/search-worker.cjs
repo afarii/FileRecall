@@ -10,7 +10,7 @@ const { NtfsCatalog, fullPath } = require("./ntfs-catalog.cjs");
 const { DownloadSources } = require("./download-sources.cjs");
 const { MotwMemory } = require("./motw-memory.cjs");
 const { existsSync } = require("node:fs");
-const { mergeFileSearch } = require("./unified-search.cjs");
+const { mergeFileSearch, isAuthoritativeDrive } = require("./unified-search.cjs");
 const { compareFiles } = require("./search-relevance.cjs");
 
 let local;
@@ -82,17 +82,25 @@ parentPort.on("message", ({ id, kind, query, drives, favoritesOnly }) => {
     } else if (kind === "unified" || kind === "unified-deep") {
       const list = Array.isArray(drives) ? drives : [];
       const source = localReader();
-      const indexedDrives = new Set(list.map(({ drive }) => drive));
+      const indexedDrives = new Set(list.filter(isAuthoritativeDrive).map(({ drive }) => drive));
       const hasUncoveredRoots = source.roots().some(({ path }) => {
         const volume = /^([a-z]):[\\/]/i.exec(path)?.[1]?.toUpperCase();
         return !volume || !indexedDrives.has(volume);
       });
-      // The legacy filename engine is now a compatibility fallback only.
-      // On NTFS-only installs, query note/history/text metadata plus point
-      // lookups for MFT hits; never perform a second full filename search.
-      const metadata = favoritesOnly ? source.searchFavorites(query)
-        : list.length && !hasUncoveredRoots ? source.searchAuxiliary(query)
-          : source.search(query);
+      // Only ready, verified MFT coverage can suppress local filenames.
+      // Keep auxiliary text/history/annotation matching even during fallback.
+      const metadata = favoritesOnly ? source.searchFavorites(query) : source.searchAuxiliary(query);
+      if (!favoritesOnly && (!indexedDrives.size || hasUncoveredRoots)) {
+        const byPath = new Map(metadata.map(file => [file.path, file]));
+        for (const file of source.search(query)) {
+          const auxiliary = byPath.get(file.path);
+          byPath.set(file.path, { ...file,
+            textMatched: Number(Boolean(file.textMatched || auxiliary?.textMatched)),
+            annotationMatched: Number(Boolean(file.annotationMatched || auxiliary?.annotationMatched)),
+          });
+        }
+        metadata.splice(0, metadata.length, ...byPath.values());
+      }
       const catalog = ntfsReader();
       const matches = catalog ? list.flatMap(({ drive, cached }) => {
         const rows = !query.trim()
@@ -105,8 +113,7 @@ parentPort.on("message", ({ id, kind, query, drives, favoritesOnly }) => {
           lastUsedAt: row.lastUsedAt || 0, matchScore: row.matchScore || 0,
         }));
       }) : [];
-      // Attach source evidence and annotations by path without querying
-      // the legacy filename index. Preserve old identity-verified paths.
+      // Attach source evidence and annotations by path. Preserve old identity-verified paths.
       const metadataByPath = new Map(metadata.map((file) =>
         [String(file.currentPath || file.path).toLowerCase(), file]));
       for (const file of matches) {

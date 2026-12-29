@@ -183,3 +183,40 @@ test("smart directory context finds chapter slides while ordinary search stays u
   const favorites=await search.smartContext({topic:"算法",extensions:["ppt","pptx"],favorites:true},drives);
   assert.deepEqual(favorites.map(r=>r.file.id),["53"]);
 });
+
+test("unified search falls back to authorized filenames while the same drive's MFT is cached or incomplete", async (t) => {
+  const { rename } = require("node:fs/promises");
+  const { win32 } = require("node:path");
+  const root = await mkdtemp(join(tmpdir(), "filerecall-disconnected-"));
+  const folder = join(root, "authorized");
+  await mkdir(folder);
+  const drive = /^[a-z]:/i.test(folder) ? win32.parse(folder).root[0].toUpperCase() : "C";
+  const names = ["实验报告_草稿.txt", "实验报告_2026.pdf", "algorithm_lecture_2026.md"];
+  for (const name of names) await writeFile(join(folder, name), "synthetic");
+  const oldName = join(folder, "old_dynamic.txt");
+  const newName = join(folder, "new_dynamic.txt");
+  await writeFile(oldName, "synthetic");
+  const localDatabase = join(root, "local.sqlite"), ntfsDatabase = join(root, "ntfs.sqlite");
+  const applicationData = join(root, "app-data");
+  const local = new FileIndex(localDatabase);
+  const catalog = new NtfsCatalog(ntfsDatabase, applicationData);
+  const search = createSearchService({localDatabase, ntfsDatabase, applicationData});
+  t.after(async () => { await search.close(); local.close(); catalog.close(); await rm(root, {recursive:true,force:true}); });
+  await local.addRoot(folder);
+  await rename(oldName, newName);
+  await local.scan(folder);
+  catalog.enable(drive, "synthetic-volume");
+  catalog.apply(drive, [{id:"101",parent:"5",directory:drive+":\\\\",name:"缓存报告.pdf",attributes:0,reason:0}], true);
+  // Windows CI uses the same actual drive letter for the authorized directory.
+  for (const drives of [[{drive,cached:true,authoritative:false}], [{drive,cached:false,authoritative:false}]]) {
+    for (const [query, name] of [["sybg", names[0]], ["shiyanbaogao", names[1]], ["实验报告_草稿", names[0]],
+      ["algorithm_lecture_2026", names[2]], ["实验报告 pdf", names[1]], ["pdf 实验报告", names[1]], ["new_dynamic", "new_dynamic.txt"]]) {
+      const rows = await search.searchUnified(query, drives);
+      assert.ok(rows.some(row => row.type === "local" && row.file.name === name && row.file.status === "present"), query);
+      const deep = await search.searchUnifiedDeep(query, drives);
+      assert.ok(deep.some(row => row.type === "local" && row.file.name === name && row.file.status === "present"), query + " deep");
+    }
+    const history = await search.searchUnified("old_dynamic", drives);
+    assert.ok(history.some(row => row.type === "local" && row.file.name === "old_dynamic.txt" && row.file.status === "missing"));
+  }
+});
